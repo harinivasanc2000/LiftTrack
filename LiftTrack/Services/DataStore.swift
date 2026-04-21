@@ -10,6 +10,7 @@ class DataStore: ObservableObject {
     @Published var folders:          [RoutineFolder]    = []
     @Published var achievements:     [Achievement]      = []
     @Published var savedRestTimes:   [String: RestTimes] = [:]
+    @Published var availablePlates:  [PlateType]        = []
     @Published var defaultTrainingType: TrainingType    = .powerbuilding
     @Published var hasCompletedOnboarding: Bool         = false
     @Published var performanceMode:  Bool               = false
@@ -27,229 +28,175 @@ class DataStore: ObservableObject {
     private let foldersKey          = "folders"
     private let achievementsKey     = "achievements"
     private let savedRestTimesKey   = "saved_rest_times"
+    private let platesKey           = "available_plates"
     private let defaultTrainingTypeKey   = "default_training_type"
     private let hasCompletedOnboardingKey = "has_completed_onboarding"
-    private let performanceModeKey  = "performanceMode"
-
-    // Reuse encoder/decoder — don't allocate per call
+    private let performanceModeKey  = "performance_mode"
+    
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    // MARK: - Init
     init() {
-        loadData()
-        if exercises.isEmpty    { exercises    = Exercise.predefined }
-        if achievements.isEmpty { achievements = Achievement.predefined }
-        savedRestTimes             = load([String: RestTimes].self, forKey: savedRestTimesKey) ?? [:]
-        hasCompletedOnboarding     = UserDefaults.standard.bool(forKey: hasCompletedOnboardingKey)
-        performanceMode            = UserDefaults.standard.bool(forKey: performanceModeKey)
-        if let raw = UserDefaults.standard.string(forKey: defaultTrainingTypeKey),
-           let type = TrainingType(rawValue: raw) {
+        if let data = load([WorkoutSession].self, forKey: sessionsKey) { workoutSessions = data }
+        if let data = load([Exercise].self, forKey: exercisesKey) { exercises = data } else { exercises = Exercise.predefined }
+        if let data = load([WorkoutPlan].self, forKey: plansKey) { workoutPlans = data }
+        if let data = load([RoutineFolder].self, forKey: foldersKey) { folders = data }
+        if let data = load([Achievement].self, forKey: achievementsKey) { achievements = data } else { achievements = Achievement.predefined }
+        if let data = load([String: RestTimes].self, forKey: savedRestTimesKey) { savedRestTimes = data }
+        if let savedType = UserDefaults.standard.string(forKey: defaultTrainingTypeKey),
+           let type = TrainingType(rawValue: savedType) {
             defaultTrainingType = type
         }
-        rebuildCaches()
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(powerModeChanged),
-            name: NSNotification.Name.NSProcessInfoPowerStateDidChange, object: nil)
-    }
-
-    @objc private func powerModeChanged() {
-        if ProcessInfo.processInfo.isLowPowerModeEnabled { performanceMode = true }
-    }
-
-    var isPerformanceMode: Bool { performanceMode || ProcessInfo.processInfo.isLowPowerModeEnabled }
-
-    // MARK: - Caches
-    private func rebuildCaches() {
-        cachedTotalVolume = workoutSessions.reduce(0) { $0 + $1.totalVolume }
-        cachedStreak      = computeStreak()
-    }
-
-    private func computeStreak() -> Int {
-        let calendar = Calendar.current
-        var streak   = 0
-        var check    = calendar.startOfDay(for: Date())
-        // Build a set of day-start dates for O(1) lookup
-        let sessionDays = Set(workoutSessions.map { calendar.startOfDay(for: $0.startDate) })
-        while sessionDays.contains(check) {
-            streak += 1
-            check = calendar.date(byAdding: .day, value: -1, to: check) ?? check
+        
+        // Load Custom Plates
+        if let data = load([PlateType].self, forKey: platesKey) {
+            availablePlates = data
+        } else {
+            availablePlates = [
+                PlateType(weight: 25.0, colorHex: "#D32F2F", isEnabled: true), // Red
+                PlateType(weight: 20.0, colorHex: "#1976D2", isEnabled: true), // Blue
+                PlateType(weight: 15.0, colorHex: "#FBC02D", isEnabled: true), // Yellow
+                PlateType(weight: 10.0, colorHex: "#388E3C", isEnabled: true), // Green
+                PlateType(weight: 5.0,  colorHex: "#FFFFFF", isEnabled: true), // White
+                PlateType(weight: 2.5,  colorHex: "#424242", isEnabled: true), // Black
+                PlateType(weight: 1.25, colorHex: "#BDBDBD", isEnabled: true)  // Silver
+            ]
         }
-        return streak
+        
+        hasCompletedOnboarding = UserDefaults.standard.bool(forKey: hasCompletedOnboardingKey)
+        performanceMode = UserDefaults.standard.bool(forKey: performanceModeKey)
+        reduceAnimations = performanceMode || ProcessInfo.processInfo.isLowPowerModeEnabled
+        
+        recalculateCaches()
     }
 
-    // Public accessors — use cached values
-    var currentStreak:      Int    { cachedStreak }
-    var totalVolumeAllTime: Double { cachedTotalVolume }
-
-    // MARK: - Onboarding
+    // MARK: - Core Actions
     func completeOnboarding(trainingType: TrainingType) {
+        defaultTrainingType = trainingType
         hasCompletedOnboarding = true
-        defaultTrainingType    = trainingType
-        UserDefaults.standard.set(true,                forKey: hasCompletedOnboardingKey)
-        UserDefaults.standard.set(trainingType.rawValue, forKey: defaultTrainingTypeKey)
+        UserDefaults.standard.set(true, forKey: hasCompletedOnboardingKey)
     }
 
-    func setDefaultTrainingType(_ type: TrainingType) {
-        defaultTrainingType = type
-        UserDefaults.standard.set(type.rawValue, forKey: defaultTrainingTypeKey)
-    }
-
-    func savePerformanceMode() {
-        UserDefaults.standard.set(performanceMode, forKey: performanceModeKey)
-    }
-
-    // MARK: - Load / Save
-    func loadData() {
-        workoutSessions = load([WorkoutSession].self, forKey: sessionsKey) ?? []
-        exercises       = load([Exercise].self,       forKey: exercisesKey) ?? []
-        workoutPlans    = load([WorkoutPlan].self,     forKey: plansKey) ?? []
-        folders         = load([RoutineFolder].self,   forKey: foldersKey) ?? []
-        achievements    = load([Achievement].self,     forKey: achievementsKey) ?? []
-    }
-
-    // Batched save — one UserDefaults write per call
-    func saveSessions() {
-        save(workoutSessions, forKey: sessionsKey)
-        rebuildCaches()
-        checkAchievements()
-    }
-    func saveExercises()    { save(exercises,    forKey: exercisesKey) }
-    func savePlans()        { save(workoutPlans, forKey: plansKey) }
-    func saveFolders()      { save(folders,      forKey: foldersKey) }
-    func saveAchievements() { save(achievements, forKey: achievementsKey) }
-
-    // MARK: - Sessions
     func addSession(_ session: WorkoutSession) {
-        workoutSessions.insert(session, at: 0)   // already newest-first
-        saveSessions()
+        workoutSessions.append(session)
+        save(workoutSessions, forKey: sessionsKey)
+        recalculateCaches()
+        checkAchievements(after: session)
     }
 
     func updateSession(_ session: WorkoutSession) {
-        if let i = workoutSessions.firstIndex(where: { $0.id == session.id }) {
-            workoutSessions[i] = session
-            saveSessions()
+        if let idx = workoutSessions.firstIndex(where: { $0.id == session.id }) {
+            workoutSessions[idx] = session
+            save(workoutSessions, forKey: sessionsKey)
+            recalculateCaches()
         }
     }
 
-    func deleteSession(_ session: WorkoutSession) {
-        workoutSessions.removeAll { $0.id == session.id }
-        saveSessions()
-    }
-
-    // MARK: - Exercises / Plans / Folders
-    func addExercise(_ exercise: Exercise) { exercises.append(exercise); saveExercises() }
-
-    var canAddRoutine: Bool { workoutPlans.count < SubscriptionTier.current.maxRoutines }
-    var canAddFolder:  Bool { folders.count       < SubscriptionTier.current.maxFolders }
-
-    func addPlan(_ plan: WorkoutPlan) {
-        guard canAddRoutine else { return }
-        workoutPlans.append(plan); savePlans()
-    }
-
-    func updatePlan(_ plan: WorkoutPlan) {
-        if let i = workoutPlans.firstIndex(where: { $0.id == plan.id }) {
-            workoutPlans[i] = plan; savePlans()
-        }
-    }
-
-    func addFolder(_ folder: RoutineFolder) {
-        guard canAddFolder else { return }
-        folders.append(folder); saveFolders()
-    }
-
-    // MARK: - Rest Times
-    func saveRestTimes(_ times: RestTimes, for exerciseName: String) {
-        savedRestTimes[exerciseName] = times
+    func saveRestTimes(_ times: RestTimes, for exercise: String) {
+        savedRestTimes[exercise] = times
         save(savedRestTimes, forKey: savedRestTimesKey)
     }
-    func restTimesForExercise(_ name: String) -> RestTimes? { savedRestTimes[name] }
+    
+    func savePlates() {
+        save(availablePlates, forKey: platesKey)
+    }
 
-    // MARK: - PRs
+    // MARK: - Plans & Folders
+    var canAddRoutine: Bool { workoutPlans.count < SubscriptionTier.current.maxRoutines }
+    var canAddFolder:  Bool { folders.count < SubscriptionTier.current.maxFolders }
+
+    func addPlan(_ plan: WorkoutPlan) {
+        if canAddRoutine { workoutPlans.append(plan); savePlans() }
+    }
+    func updatePlan(_ plan: WorkoutPlan) {
+        if let i = workoutPlans.firstIndex(where: { $0.id == plan.id }) { workoutPlans[i] = plan; savePlans() }
+    }
+    func deletePlan(at offsets: IndexSet) {
+        workoutPlans.remove(atOffsets: offsets); savePlans()
+    }
+    func savePlans() { save(workoutPlans, forKey: plansKey) }
+
+    func addFolder(_ folder: RoutineFolder) {
+        if canAddFolder { folders.append(folder); saveFolders() }
+    }
+    func saveFolders() { save(folders, forKey: foldersKey) }
+
+    func savePerformanceMode() {
+        UserDefaults.standard.set(performanceMode, forKey: performanceModeKey)
+        reduceAnimations = performanceMode || ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    // MARK: - Fast Stat Lookups
     func maxPR(for exerciseName: String) -> Double {
-        var maxWeight: Double = 0
-        for session in workoutSessions {
-            for entry in session.entries where entry.exercise.name == exerciseName {
-                for set in entry.sets where !set.isWarmup {
-                    if set.weight > maxWeight { maxWeight = set.weight }
-                }
+        var maxW: Double = 0
+        for s in workoutSessions {
+            for e in s.entries where e.exercise.name == exerciseName {
+                for set in e.sets where set.isDone && set.weight > maxW { maxW = set.weight }
             }
         }
-        return maxWeight
+        return maxW
     }
 
-    // MARK: - Achievement Progress
-    func progressTowardAchievement(_ a: Achievement) -> Double {
-        if a.isUnlocked { return 1 }
-        switch a.requirement {
-        case .workoutCount(let n):           return min(1, Double(workoutSessions.count) / Double(n))
-        case .streak(let n):                 return min(1, Double(cachedStreak) / Double(n))
-        case .totalVolume(let v):            return min(1, cachedTotalVolume / v)
-        case .singleLiftWeight(let name, let w): return min(1, maxPR(for: name) / w)
-        case .workoutDuration(let s):
-            return workoutSessions.contains { ($0.duration ?? 0) >= s } ? 1 : 0
-        case .exerciseMastery(let name, let n):
-            let c = workoutSessions.filter { $0.entries.contains { $0.exercise.name == name } }.count
-            return min(1, Double(c) / Double(n))
-        case .phaseCompletion: return 0
+    private func recalculateCaches() {
+        cachedTotalVolume = workoutSessions.reduce(0) { $0 + $1.totalVolume }
+        
+        let cal = Calendar.current
+        let dates = workoutSessions.map { cal.startOfDay(for: $0.startDate) }
+        let uniqueDates = Array(Set(dates)).sorted(by: >)
+        var streak = 0
+        var current = cal.startOfDay(for: Date())
+        
+        if !uniqueDates.contains(current) {
+            current = cal.date(byAdding: .day, value: -1, to: current)!
         }
+        
+        for d in uniqueDates {
+            if d == current {
+                streak += 1
+                current = cal.date(byAdding: .day, value: -1, to: current)!
+            } else { break }
+        }
+        cachedStreak = streak
     }
 
-    func currentValueForAchievement(_ a: Achievement) -> Double? {
-        guard let name = a.exerciseName else { return nil }
-        return maxPR(for: name)
-    }
+    var currentStreak: Int { cachedStreak }
+    var totalVolumeAllTime: Double { cachedTotalVolume }
 
-    // MARK: - Achievement Checking — only runs after a session save
-    private func checkAchievements() {
-        var unlocked: Achievement?
-        for i in achievements.indices where achievements[i].unlockedAt == nil {
-            if isRequirementMet(achievements[i].requirement) {
+    // MARK: - Achievements
+    private func checkAchievements(after session: WorkoutSession) {
+        var unlockedAny = false
+        for i in achievements.indices where !achievements[i].isUnlocked {
+            if isRequirementMet(achievements[i].requirement, session: session) {
                 achievements[i].unlockedAt = Date()
-                if unlocked == nil { unlocked = achievements[i] }
+                unlockedAny = true
+                if newlyUnlockedAchievement == nil { newlyUnlockedAchievement = achievements[i] }
             }
         }
-        guard let just = unlocked else { return }
-        saveAchievements()
-        SoundService.playTrophyUnlock()
-        newlyUnlockedAchievement = just
+        if unlockedAny { saveAchievements() }
     }
 
-    private func isRequirementMet(_ req: AchievementRequirement) -> Bool {
+    func saveAchievements() { save(achievements, forKey: achievementsKey) }
+
+    private func isRequirementMet(_ req: AchievementRequirement, session: WorkoutSession) -> Bool {
         switch req {
-        case .workoutCount(let n):  return workoutSessions.count >= n
-        case .streak(let d):        return cachedStreak >= d
-        case .totalVolume(let v):   return cachedTotalVolume >= v
-        case .singleLiftWeight(let name, let weight):
-            for session in workoutSessions {
-                for entry in session.entries where entry.exercise.name == name {
-                    if (entry.sets.map(\.weight).max() ?? 0) >= weight { return true }
-                }
-            }
-            return false
-        case .workoutDuration(let s):
-            return workoutSessions.contains { ($0.duration ?? 0) >= s }
+        case .workoutCount(let c): return workoutSessions.count >= c
+        case .streak(let s):       return currentStreak >= s
+        case .totalVolume(let v):  return totalVolumeAllTime >= v
+        case .singleLiftWeight(let name, let target): return maxPR(for: name) >= target
+        case .workoutDuration(let d): return (session.duration ?? 0) >= d
         case .exerciseMastery(let name, let count):
             return workoutSessions.filter { $0.entries.contains { $0.exercise.name == name } }.count >= count
         case .phaseCompletion(let tier):
-            let tierTrophies = achievements.filter {
-                guard $0.tier == tier, $0.category == .strength else { return false }
-                if case .singleLiftWeight = $0.requirement { return true }
-                return false
-            }
+            let tierTrophies = achievements.filter { $0.tier == tier && $0.category != .phaseCompletion }
             return !tierTrophies.isEmpty && tierTrophies.allSatisfy { $0.isUnlocked }
         }
     }
 
-    // MARK: - Month stats (memoised per call — cheap with sorted array)
     var workoutsThisMonth: Int {
-        let start = Calendar.current.date(from:
-            Calendar.current.dateComponents([.year, .month], from: Date()))!
+        let start = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date()))!
         return workoutSessions.filter { $0.startDate >= start }.count
     }
 
-    // MARK: - Reset
     func resetAllData() {
         workoutSessions = []; exercises = Exercise.predefined
         workoutPlans = []; folders = []; achievements = Achievement.predefined
@@ -260,12 +207,10 @@ class DataStore: ObservableObject {
             ud.removeObject(forKey: key)
         }
         ud.set(false, forKey: hasCompletedOnboardingKey)
-        // Batch-save reset state
         save(workoutSessions, forKey: sessionsKey)
         savePlans(); saveFolders(); saveAchievements()
     }
 
-    // MARK: - Private helpers
     private func save<T: Encodable>(_ value: T, forKey key: String) {
         if let data = try? encoder.encode(value) {
             UserDefaults.standard.set(data, forKey: key)
@@ -274,6 +219,50 @@ class DataStore: ObservableObject {
 
     private func load<T: Decodable>(_ type: T.Type, forKey key: String) -> T? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-        return try? decoder.decode(T.self, from: data)
+        return try? decoder.decode(type, from: data)
     }
+    // MARK: - Achievement Progress Math
+        func progressTowardAchievement(_ achievement: Achievement) -> (progress: Double, text: String) {
+            if achievement.isUnlocked {
+                return (1.0, "Completed")
+            }
+            
+            switch achievement.requirement {
+            case .workoutCount(let target):
+                let current = workoutSessions.count
+                return (min(Double(current) / Double(target), 1.0), "\(current) / \(target) Workouts")
+                
+            case .streak(let target):
+                let current = currentStreak
+                return (min(Double(current) / Double(target), 1.0), "\(current) / \(target) Days")
+                
+            case .totalVolume(let target):
+                let current = totalVolumeAllTime
+                return (min(current / target, 1.0), "\(Int(current)) / \(Int(target)) kg")
+                
+            case .singleLiftWeight(let name, let target):
+                let current = maxPR(for: name)
+                return (min(current / target, 1.0), "\(Int(current)) / \(Int(target)) kg")
+                
+            case .workoutDuration(let target):
+                let maxDur = workoutSessions.compactMap { $0.duration }.max() ?? 0
+                return (min(maxDur / target, 1.0), "\(Int(maxDur / 60)) / \(Int(target / 60)) mins")
+                
+            case .exerciseMastery(let name, let target):
+                let current = workoutSessions.filter { $0.entries.contains { $0.exercise.name == name } }.count
+                return (min(Double(current) / Double(target), 1.0), "\(current) / \(target) Sessions")
+                
+            case .phaseCompletion(let tier):
+                let tierTrophies = achievements.filter { $0.tier == tier && $0.category != .phaseCompletion }
+                let completed = tierTrophies.filter { $0.isUnlocked }.count
+                let total = tierTrophies.count
+                guard total > 0 else { return (0, "0 / 0 Trophies") }
+                return (min(Double(completed) / Double(total), 1.0), "\(completed) / \(total) Trophies")
+            }
+        }
+    // MARK: - Settings Updates
+        func setDefaultTrainingType(_ type: TrainingType) {
+            defaultTrainingType = type
+            UserDefaults.standard.set(type.rawValue, forKey: defaultTrainingTypeKey)
+        }
 }

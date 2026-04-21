@@ -36,19 +36,19 @@ struct SettingsView: View {
                 
                 
 
-                // Training type
+                // Training Section
                 Section {
-                    Picker("Default focus", selection: Binding(
-                        get:  { dataStore.defaultTrainingType },
-                        set:  { dataStore.setDefaultTrainingType($0) }
-                    )) {
-                        ForEach(TrainingType.allCases) { t in
-                            Label(t.rawValue, systemImage: t.icon).tag(t)
+                    // 1. Bind directly to the published variable using $
+                    Picker("Default Style", selection: $dataStore.defaultTrainingType) {
+                        ForEach(TrainingType.allCases) { type in
+                            Text(type.rawValue).tag(type)
                         }
                     }
-                    Text(dataStore.defaultTrainingType.description)
-                        .font(.caption).foregroundStyle(.secondary)
-                } header: { Text("Training type") }
+                    // 2. Listen for changes, and call the function to save it!
+                    .onChange(of: dataStore.defaultTrainingType) { newValue in
+                        dataStore.setDefaultTrainingType(newValue)
+                    }
+                } header: { Text("Training") }
 
                 // Subscription
                 Section {

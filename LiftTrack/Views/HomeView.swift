@@ -18,7 +18,7 @@ struct HomeView: View {
                     greetingBanner
                     statsTriple
                     if let next = nextWorkout { upNextCard(next) }
-                    prSpotlight
+                    prSpotlight // Now uses the new carousel
                     scienceTipCard
                     if !dataStore.workoutSessions.isEmpty { recentSection }
                     Color.clear.frame(height: 8)
@@ -107,36 +107,48 @@ struct HomeView: View {
         .ltCard()
     }
 
-    // MARK: - PR Spotlight
+    // MARK: - PR Spotlight Carousel
     private var prSpotlight: some View {
-        let keyLifts = ["Bench Press", "Squat", "Deadlift", "Overhead Press"]
+        let keyLifts = ["Squat", "Bench Press", "Deadlift", "Overhead Press"]
         let prs = keyLifts.compactMap { name -> (String, Double)? in
             let pr = PRTracker.best1RM(for: name, in: dataStore.workoutSessions)
             return pr > 0 ? (name, pr) : nil
         }
+        
         guard !prs.isEmpty else { return AnyView(EmptyView()) }
 
         return AnyView(
             VStack(alignment: .leading, spacing: 10) {
-                LTSectionHeader(title: "Estimated 1RM")
-                HStack(spacing: 10) {
-                    ForEach(prs.prefix(3), id: \.0) { name, rm in
-                        VStack(spacing: 3) {
-                            Text("\(Int(rm))")
-                                .font(.system(size: 20, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.accent)
-                            Text(shortName(name))
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            Text("kg")
-                                .font(.system(size: 9))
-                                .foregroundStyle(.tertiary)
+                LTSectionHeader(title: "Major Compounds (1RM)")
+                
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(prs, id: \.0) { name, rm in
+                            VStack(spacing: 4) {
+                                Text("\(Int(rm))")
+                                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Color.accent)
+                                Text("kg")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.tertiary)
+                                
+                                Spacer(minLength: 4)
+                                
+                                Text(shortName(name))
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.primary)
+                            }
+                            .frame(width: 100, height: 85)
+                            .padding(.vertical, 12)
+                            .background(Color.accent.opacity(0.07))
+                            .clipShape(RoundedRectangle(cornerRadius: LT.r))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: LT.r)
+                                    .stroke(Color.primary.opacity(0.05), lineWidth: 1)
+                            )
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(Color.accent.opacity(0.07))
-                        .clipShape(RoundedRectangle(cornerRadius: LT.r2))
                     }
+                    .padding(.horizontal, 2)
                 }
             }
             .ltCard()
@@ -231,7 +243,7 @@ private struct RecentRow: View {
     }
 }
 
-// MARK: - Edit views (unchanged)
+// MARK: - Edit views
 struct EditWorkoutView: View {
     @EnvironmentObject var dataStore: DataStore
     @Environment(\.dismiss) var dismiss

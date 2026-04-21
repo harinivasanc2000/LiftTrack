@@ -36,147 +36,124 @@ struct AchievementsView: View {
                     .padding(.vertical, 10)
 
                 // Trophy list
-                List {
-                    ForEach(filtered) { achievement in
-                        let progress = dataStore.progressTowardAchievement(achievement)
-                        let current  = dataStore.currentValueForAchievement(achievement)
-                        TrophyRow(
-                            achievement:   achievement,
-                            progress:      progress,
-                            currentValue:  current,
-                            sessionCount:  dataStore.workoutSessions.count,
-                            streak:        dataStore.currentStreak,
-                            totalVolume:   dataStore.totalVolumeAllTime
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture { selected = achievement }
-                        .listRowBackground(Color.cardBg)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 4, leading: LT.pad, bottom: 4, trailing: LT.pad))
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        // FIX: We pass the data directly into a dedicated sub-view
+                        ForEach(filtered) { achievement in
+                            TrophyRow(achievement: achievement)
+                                .environmentObject(dataStore)
+                                .onTapGesture { selected = achievement }
+                        }
                     }
+                    .padding(LT.pad)
                 }
-                .listStyle(.plain)
-                .searchable(text: $search, prompt: "Search trophies…")
             }
             .ltPageBg()
             .navigationTitle("Trophies")
-            .sheet(item: $selected) { a in
-                TrophyDetailSheet(achievement: a, dataStore: dataStore)
+            .sheet(item: $selected) { ach in
+                TrophyDetailSheet(achievement: ach, dataStore: dataStore)
             }
         }
     }
-
+    
+    // MARK: - Subviews
     private var progressHeader: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Text("\(unlocked) of \(total) unlocked")
-                    .font(.system(size: 14, weight: .semibold))
-                Spacer()
+        HStack(spacing: 16) {
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.1), lineWidth: 6)
+                Circle()
+                    .trim(from: 0, to: CGFloat(pct))
+                    .stroke(Color.accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.easeOut(duration: 1.0), value: pct)
+                
                 Text("\(Int(pct * 100))%")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.accent)
+                    .font(.system(size: 16, weight: .bold))
             }
-            // Progress track
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.08))
-                    Capsule().fill(Color.accent)
-                        .frame(width: geo.size.width * pct)
-                }
+            .frame(width: 56, height: 56)
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Trophy Case").font(.headline)
+                Text("\(unlocked) of \(total) unlocked")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            .frame(height: 6)
+            Spacer()
         }
     }
-
+    
     private var tierFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                tierChip(label: "All", tier: nil)
+            HStack(spacing: 8) {
+                FilterChip(title: "All", isSelected: selectedTier == nil) {
+                    selectedTier = nil
+                }
                 ForEach(TrophyTier.allCases) { tier in
-                    tierChip(label: tier.rawValue, tier: tier)
+                    FilterChip(title: tier.rawValue, isSelected: selectedTier == tier) {
+                        selectedTier = tier
+                    }
                 }
             }
         }
-    }
-
-    private func tierChip(label: String, tier: TrophyTier?) -> some View {
-        let active = selectedTier == tier
-        return Button(action: { selectedTier = tier }) {
-            Text(label)
-                .font(.system(size: 12, weight: active ? .semibold : .regular))
-                .padding(.horizontal, 14).padding(.vertical, 6)
-                .background(active ? Color.accent : Color.primary.opacity(0.07))
-                .foregroundStyle(active ? .white : .primary)
-                .clipShape(Capsule())
-        }
-        .buttonStyle(LTButtonStyle())
     }
 }
 
-// MARK: - Trophy Row (pure value types — no DataStore observation)
-struct TrophyRow: View {
-    let achievement:  Achievement
-    let progress:     Double
-    let currentValue: Double?
-    let sessionCount: Int
-    let streak:       Int
-    let totalVolume:  Double
+// MARK: - Helper Views
 
-    private var progressText: String {
-        if achievement.isUnlocked { return "Unlocked" }
-        if let target = achievement.targetValue, target > 0, let cur = currentValue {
-            return "\(Int(cur)) / \(Int(target)) kg"
-        }
-        switch achievement.requirement {
-        case .workoutCount(let n): return "\(sessionCount) / \(n)"
-        case .streak(let n):       return "\(streak) / \(n)"
-        case .totalVolume(let v):  return "\(Int(totalVolume)) / \(Int(v)) kg"
-        default:                   return ""
-        }
-    }
-
-    private var tierColor: Color {
-        switch achievement.tier {
-        case .beginner:     return .lt_green
-        case .intermediate: return .lt_amber
-        case .advanced:     return Color(red: 0.9, green: 0.4, blue: 0.1)
-        case .elite:        return .accent
-        case .none:         return .secondary
-        }
-    }
-
+struct FilterChip: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+    
     var body: some View {
-        HStack(spacing: 14) {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(isSelected ? Color.accent : Color.primary.opacity(0.08))
+                .foregroundStyle(isSelected ? .white : .primary)
+                .clipShape(Capsule())
+        }
+    }
+}
+
+// MARK: - Extracted Row (The Fix!)
+// Extracting this prevents the SwiftUI compiler from crashing on type inference
+struct TrophyRow: View {
+    @EnvironmentObject var dataStore: DataStore
+    let achievement: Achievement
+    
+    var body: some View {
+        // Because this is inside its own View, it is perfectly safe to calculate logic here
+        let progressData = dataStore.progressTowardAchievement(achievement)
+        let progress = progressData.progress
+        let progressText = progressData.text
+        
+        HStack(spacing: 16) {
             // Icon
             ZStack {
-                RoundedRectangle(cornerRadius: 10)
+                Circle()
                     .fill(achievement.isUnlocked ? Color.accent.opacity(0.15) : Color.primary.opacity(0.06))
-                    .frame(width: 44, height: 44)
-                if achievement.isHidden && !achievement.isUnlocked {
-                    Image(systemName: "questionmark")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.tertiary)
-                } else if achievement.exerciseName != nil, achievement.targetValue != nil, !achievement.isUnlocked {
-                    ProgressSymbolView(symbol: achievement.icon, progress: progress, size: 26)
-                } else {
-                    Image(systemName: achievement.icon)
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(achievement.isUnlocked ? Color.accent : .secondary)
-                }
+                    .frame(width: 48, height: 48)
+                Image(systemName: achievement.isHidden && !achievement.isUnlocked ? "lock.fill" : achievement.icon)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(achievement.isUnlocked ? Color.accent : .secondary)
             }
-
-            // Text
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(achievement.isHidden && !achievement.isUnlocked ? "???" : achievement.title)
-                        .font(.system(size: 14, weight: .semibold))
+            
+            // Details
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(achievement.isHidden && !achievement.isUnlocked ? "Secret Trophy" : achievement.title)
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(achievement.isUnlocked ? .primary : .secondary)
+                    
                     if let tier = achievement.tier {
-                        LTBadge(text: tier.rawValue, color: tierColor)
+                        LTBadge(text: tier.rawValue, color: Color.accent)
                     }
                 }
 
-                // Progress bar (only when there is meaningful progress)
+                // Progress bar
                 if !achievement.isUnlocked, progress > 0 {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {

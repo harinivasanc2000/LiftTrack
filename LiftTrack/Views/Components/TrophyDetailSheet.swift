@@ -37,8 +37,15 @@ struct TrophyDetailSheet: View {
                         if let date = achievement.unlockedAt {
                             LTBadge(text: "Unlocked \(date.formatted(date: .abbreviated, time: .omitted))")
                         } else {
-                            let p = dataStore.progressTowardAchievement(achievement)
-                            LTBadge(text: "\(Int(p * 100))% complete", color: .secondary)
+                            // 1. Get the bundle of data
+                            let progressData = dataStore.progressTowardAchievement(achievement)
+
+                            // 2. Extract the specific pieces you need
+                            let progressValue = progressData.progress  // This is the Double (e.g., 0.5)
+                            let progressText = progressData.text       // This is the String (e.g., "5 / 10 Workouts")
+                            
+                            // Displays both the percentage and the text requirement cleanly
+                            LTBadge(text: "\(Int(progressValue * 100))% • \(progressText)")
                         }
                     }
                     .padding(.top, 8)
