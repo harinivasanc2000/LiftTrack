@@ -1,6 +1,6 @@
 import Foundation
 
-struct WorkoutEntry: Identifiable, Codable {
+struct WorkoutEntry: Identifiable, Codable, Equatable {
     var id: UUID
     var exercise: Exercise
     var sets: [WorkoutSet]

@@ -6,7 +6,7 @@
 import Foundation
 import Combine
 
-struct Quote {
+struct Quote: Codable {
     let text: String
     let author: String
     let context: String

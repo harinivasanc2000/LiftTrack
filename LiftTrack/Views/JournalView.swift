@@ -4,6 +4,7 @@ struct JournalView: View {
     @EnvironmentObject var dataStore: DataStore
     @State private var selectedDate = Date()
     @State private var showing: WorkoutSession?
+    @State private var showCSVImport = false
 
     var body: some View {
         NavigationStack {
@@ -30,7 +31,20 @@ struct JournalView: View {
                 .ltPageBg()
             }
             .navigationTitle("Journal")
-            .sheet(item: $showing) { s in EditWorkoutView(session: s).environmentObject(dataStore) }
+            .toolbar {
+                if SubscriptionTier.current.hasCSVImport {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Import") { showCSVImport = true }
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                }
+            }
+            .sheet(item: $showing) { s in
+                EditWorkoutView(session: s).environmentObject(dataStore)
+            }
+            .sheet(isPresented: $showCSVImport) {
+                CSVImportSheet().environmentObject(dataStore)
+            }
         }
     }
 
@@ -96,13 +110,16 @@ struct CleanHorizontalCalendar: View {
 
 // MARK: - Clean Journal Row
 struct JournalRow: View {
+    @EnvironmentObject var dataStore: DataStore
     let session: WorkoutSession
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(session.name).font(.headline)
                 Spacer()
-                Text("\(Int(session.totalVolume)) kg").font(.subheadline).foregroundStyle(.secondary)
+                Text(WeightFormat.volume(session.totalVolume, unit: dataStore.weightUnit))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
             LTDivider()
             

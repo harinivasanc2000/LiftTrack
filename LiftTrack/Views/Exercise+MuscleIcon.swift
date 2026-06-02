@@ -34,8 +34,8 @@ extension Exercise {
         let name = self.name.lowercased()
         if name.contains("bench") || name.contains("fly") || name.contains("pec") { return .chest }
         if name.contains("row") || name.contains("pull") || name.contains("deadlift") || name.contains("lat") { return .back }
-        if name.contains("squat") || name.contains("leg") || name.contains("lunge") || name.contains("extension") || name.contains("curl") && !name.contains("bicep") { return .legs }
-        if name.contains("press") && !name.contains("bench") || name.contains("raise") || name.contains("shoulder") { return .shoulders }
+        if name.contains("squat") || name.contains("leg") || name.contains("lunge") || (name.contains("extension") && !name.contains("tricep")) || (name.contains("curl") && !name.contains("bicep")) { return .legs }
+        if (name.contains("press") && !name.contains("bench")) || name.contains("raise") || name.contains("shoulder") { return .shoulders }
         if name.contains("curl") || name.contains("bicep") || name.contains("tricep") || name.contains("pushdown") { return .arms }
         if name.contains("plank") || name.contains("crunch") || name.contains("ab") { return .core }
         if name.contains("hip thrust") || name.contains("glute") { return .glutes }

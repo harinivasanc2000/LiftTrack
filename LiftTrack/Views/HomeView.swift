@@ -2,23 +2,31 @@ import SwiftUI
 
 struct HomeView: View {
     @EnvironmentObject var dataStore: DataStore
+    @EnvironmentObject var content: RemoteContentService   // injected via App
     @Binding var selectedTab: Int
 
-    @State private var tipIndex    = 0
-    @State private var showEdit:   WorkoutSession?
-    @State private var showPlates  = false
+    @State private var tipIndex  = 0
+    @State private var showEdit: WorkoutSession?
+    @State private var showPlates = false
 
-    private let tips  = ExerciseScienceTipsService.allTips
-    private let quote = QuotesService.dailyQuote()
+    private var quote: Quote {
+        guard !content.quotes.isEmpty else { return QuotesService.dailyQuote() }
+        let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
+        return content.quotes[(day - 1) % content.quotes.count]
+    }
+    private var tips: [String] {
+        content.tips.isEmpty ? ExerciseScienceTipsService.allTips : content.tips
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 18, pinnedViews: []) {
+                LazyVStack(spacing: 18) {
                     greetingBanner
                     statsTriple
+                    if let insight = weeklyInsightCard { insight }
                     if let next = nextWorkout { upNextCard(next) }
-                    prSpotlight // Now uses the new carousel
+                    if !prEntries.isEmpty { prSpotlight }
                     scienceTipCard
                     if !dataStore.workoutSessions.isEmpty { recentSection }
                     Color.clear.frame(height: 8)
@@ -31,24 +39,24 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 14) {
-                        Button(action: { showPlates = true }) {
-                            Image(systemName: "scalemass")
-                                .foregroundStyle(Color.accent)
+                    HStack(spacing: 16) {
+                        Button { showPlates = true } label: {
+                            Image(systemName: "scalemass").foregroundStyle(Color.accent)
                         }
                         NavigationLink(destination: SettingsView()) {
-                            Image(systemName: "gearshape")
-                                .foregroundStyle(Color.accent)
+                            Image(systemName: "gearshape").foregroundStyle(Color.accent)
                         }
                     }
                 }
             }
-            .sheet(item: $showEdit)       { EditWorkoutView(session: $0) }
-            .sheet(isPresented: $showPlates) { PlateCalculatorSheet() }
+            .sheet(item: $showEdit) { session in
+                EditWorkoutView(session: session).environmentObject(dataStore)
+            }
+            .sheet(isPresented: $showPlates) { PlateCalculatorSheet().environmentObject(dataStore) }
         }
     }
 
-    // MARK: - Greeting banner
+    // MARK: - Greeting
     private var greetingBanner: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
@@ -65,7 +73,7 @@ struct HomeView: View {
         .ltCard()
     }
 
-    // MARK: - Stats triple
+    // MARK: - Stats
     private var statsTriple: some View {
         HStack(spacing: 10) {
             LTStatChip(label: "This month", value: "\(dataStore.workoutsThisMonth)")
@@ -74,7 +82,7 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Up next
+    // MARK: - Up Next
     private struct NextWorkout { let name: String; let date: Date; let exercises: Int; let dayId: UUID }
     private var nextWorkout: NextWorkout? {
         guard let plan = dataStore.workoutPlans.first(where: \.isActive) else { return nil }
@@ -86,7 +94,6 @@ struct HomeView: View {
         return NextWorkout(name: day.workoutTemplate.name, date: d,
                            exercises: day.workoutTemplate.plannedExercises.count, dayId: day.id)
     }
-
     private func upNextCard(_ next: NextWorkout) -> some View {
         HStack(spacing: 12) {
             AccentBar()
@@ -107,61 +114,40 @@ struct HomeView: View {
         .ltCard()
     }
 
-    // MARK: - PR Spotlight Carousel
-    private var prSpotlight: some View {
-        let keyLifts = ["Squat", "Bench Press", "Deadlift", "Overhead Press"]
-        let prs = keyLifts.compactMap { name -> (String, Double)? in
-            let pr = PRTracker.best1RM(for: name, in: dataStore.workoutSessions)
-            return pr > 0 ? (name, pr) : nil
+    // MARK: - PR Spotlight
+    private let keyLifts = ["Squat", "Bench Press", "Deadlift", "Overhead Press"]
+    private var prEntries: [(String, Double)] {
+        keyLifts.compactMap { name -> (String, Double)? in
+            let rm = PRTracker.best1RM(for: name, in: dataStore.workoutSessions)
+            return rm > 0 ? (name, rm) : nil
         }
-        
-        guard !prs.isEmpty else { return AnyView(EmptyView()) }
-
-        return AnyView(
-            VStack(alignment: .leading, spacing: 10) {
-                LTSectionHeader(title: "Major Compounds (1RM)")
-                
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(prs, id: \.0) { name, rm in
-                            VStack(spacing: 4) {
-                                Text("\(Int(rm))")
-                                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Color.accent)
-                                Text("kg")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.tertiary)
-                                
-                                Spacer(minLength: 4)
-                                
-                                Text(shortName(name))
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(.primary)
-                            }
-                            .frame(width: 100, height: 85)
-                            .padding(.vertical, 12)
-                            .background(Color.accent.opacity(0.07))
-                            .clipShape(RoundedRectangle(cornerRadius: LT.r))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: LT.r)
-                                    .stroke(Color.primary.opacity(0.05), lineWidth: 1)
-                            )
-                        }
-                    }
-                    .padding(.horizontal, 2)
-                }
-            }
-            .ltCard()
-        )
     }
-
-    private func shortName(_ n: String) -> String {
-        switch n {
-        case "Bench Press":    return "Bench"
-        case "Overhead Press": return "OHP"
-        case "Romanian Deadlift": return "RDL"
-        default:               return n.components(separatedBy: " ").first ?? n
+    private var prSpotlight: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LTSectionHeader(title: "Major Compounds — Est. 1RM")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(prEntries, id: \.0) { name, rm in
+                        VStack(spacing: 4) {
+                            Text("\(Int(rm))")
+                                .font(.system(size: 26, weight: .bold, design: .rounded))
+                                .foregroundStyle(Color.accent)
+                            Text("kg").font(.system(size: 10)).foregroundStyle(.tertiary)
+                            Spacer(minLength: 4)
+                            Text(shortName(name))
+                                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary)
+                        }
+                        .frame(width: 96, height: 88)
+                        .padding(.vertical, 10)
+                        .background(Color.accent.opacity(0.07))
+                        .clipShape(RoundedRectangle(cornerRadius: LT.r))
+                        .overlay(RoundedRectangle(cornerRadius: LT.r).stroke(Color.primary.opacity(0.05), lineWidth: 0.5))
+                    }
+                }
+                .padding(.horizontal, 2)
+            }
         }
+        .ltCard()
     }
 
     // MARK: - Science tip
@@ -195,15 +181,55 @@ struct HomeView: View {
     }
 
     // MARK: - Helpers
-    private func formatVol(_ v: Double) -> String { v >= 1000 ? "\(Int(v/1000))t" : "\(Int(v))kg" }
+    private var weeklyInsightCard: AnyView? {
+        if SubscriptionTier.current.hasAdvancedInsights {
+            let tips = MLRecommendationService.insights(sessions: Array(dataStore.workoutSessions.prefix(8)))
+            guard let first = tips.first else { return nil }
+            return AnyView(insightBanner(icon: "sparkles", title: "Coach insight", text: first))
+        }
+        if let text = dataStore.weeklyInsight {
+            return AnyView(insightBanner(icon: "chart.line.uptrend.xyaxis", title: "This week", text: text))
+        }
+        return nil
+    }
 
+    private func insightBanner(icon: String, title: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 18))
+                .foregroundStyle(Color.accent)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .tracking(0.5)
+                Text(text)
+                    .font(.system(size: 13))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .ltCard(padding: 14)
+    }
+
+    private func formatVol(_ v: Double) -> String {
+        let s = WeightFormat.shortVolume(v, unit: dataStore.weightUnit)
+        return "\(s)\(dataStore.weightUnit.symbol)"
+    }
+    private func shortName(_ n: String) -> String {
+        switch n {
+        case "Bench Press": return "Bench"
+        case "Overhead Press": return "OHP"
+        default: return n.components(separatedBy: " ").first ?? n
+        }
+    }
     private func startWorkout(_ next: NextWorkout) {
         guard let plan = dataStore.workoutPlans.first(where: \.isActive),
               let day  = plan.schedule.first(where: { $0.id == next.dayId }) else { return }
         dataStore.activeWorkout = WorkoutSession(
             name: day.workoutTemplate.name,
-            entries: day.workoutTemplate.plannedExercises.map { pe in
-                WorkoutEntry(exercise: pe.exercise, sets: [], restTimes: pe.restTimes, order: pe.order)
+            entries: day.workoutTemplate.plannedExercises.map {
+                WorkoutEntry(exercise: $0.exercise, sets: [], restTimes: $0.restTimes, order: $0.order)
             })
         selectedTab = 2
     }
@@ -243,7 +269,7 @@ private struct RecentRow: View {
     }
 }
 
-// MARK: - Edit views
+// MARK: - Edit views (shared across Home & Journal)
 struct EditWorkoutView: View {
     @EnvironmentObject var dataStore: DataStore
     @Environment(\.dismiss) var dismiss
@@ -287,8 +313,10 @@ struct EditExerciseView: View {
                     Picker("", selection: $entry.sets[i].type) {
                         ForEach(SetType.allCases) { t in Text(t.rawValue).tag(t) }
                     }.pickerStyle(.menu).frame(maxWidth: 100)
-                    TextField("kg", value: $entry.sets[i].weight, format: .number).keyboardType(.decimalPad).frame(width: 60).textFieldStyle(.roundedBorder)
-                    TextField("reps", value: $entry.sets[i].reps, format: .number).keyboardType(.numberPad).frame(width: 52).textFieldStyle(.roundedBorder)
+                    TextField("kg", value: $entry.sets[i].weight, format: .number)
+                        .keyboardType(.decimalPad).frame(width: 60).textFieldStyle(.roundedBorder)
+                    TextField("reps", value: $entry.sets[i].reps, format: .number)
+                        .keyboardType(.numberPad).frame(width: 52).textFieldStyle(.roundedBorder)
                     Spacer()
                     if entry.sets[i].isDone { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accent) }
                 }

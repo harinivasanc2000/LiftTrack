@@ -36,4 +36,6 @@ enum SubscriptionTier: String, CaseIterable, Identifiable {
     
     var hasMLRecommendations: Bool { self == .premium }
     var hasCSVImport: Bool { self == .premium }
+    var hasAdvancedInsights: Bool { self == .premium }
+    var hasPremiumThemes: Bool { self == .premium }
 }

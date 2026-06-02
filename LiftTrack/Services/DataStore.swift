@@ -16,6 +16,11 @@ class DataStore: ObservableObject {
     @Published var performanceMode:  Bool               = false
     @Published var reduceAnimations: Bool               = false
     @Published var activeWorkout:    WorkoutSession?
+    @Published var workoutDraft:     WorkoutDraft?
+    @Published var weightUnit:       WeightUnit         = .kg
+    @Published var appearance:       AppAppearance      = .system
+    @Published var compactUI:        Bool               = false
+    @Published var restSoundsEnabled: Bool              = true
     @Published var newlyUnlockedAchievement: Achievement?
 
     // MARK: - Cached computed values (avoid recomputing on every render)
@@ -32,6 +37,12 @@ class DataStore: ObservableObject {
     private let defaultTrainingTypeKey   = "default_training_type"
     private let hasCompletedOnboardingKey = "has_completed_onboarding"
     private let performanceModeKey  = "performance_mode"
+    private let weightUnitKey       = "weight_unit"
+    private let appearanceKey       = "app_appearance"
+    private let compactUIKey        = "compact_ui"
+    private let restSoundsKey       = "rest_sounds_enabled"
+    private let workoutDraftKey     = "workout_draft"
+    private let performanceHintKey  = "performance_hint_shown"
     
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
@@ -65,9 +76,33 @@ class DataStore: ObservableObject {
         
         hasCompletedOnboarding = UserDefaults.standard.bool(forKey: hasCompletedOnboardingKey)
         performanceMode = UserDefaults.standard.bool(forKey: performanceModeKey)
+        if let raw = UserDefaults.standard.string(forKey: weightUnitKey),
+           let unit = WeightUnit(rawValue: raw) { weightUnit = unit }
+        if let raw = UserDefaults.standard.string(forKey: appearanceKey),
+           let mode = AppAppearance(rawValue: raw) { appearance = mode }
+        compactUI = UserDefaults.standard.bool(forKey: compactUIKey)
+        if UserDefaults.standard.object(forKey: restSoundsKey) != nil {
+            restSoundsEnabled = UserDefaults.standard.bool(forKey: restSoundsKey)
+        }
+        workoutDraft = load(WorkoutDraft.self, forKey: workoutDraftKey)
         reduceAnimations = performanceMode || ProcessInfo.processInfo.isLowPowerModeEnabled
-        
+
+        applyDeviceDefaultsIfNeeded()
         recalculateCaches()
+    }
+
+    private func applyDeviceDefaultsIfNeeded() {
+        guard LTDevice.isA13ClassPhone else { return }
+        if !UserDefaults.standard.bool(forKey: performanceHintKey) {
+            if !performanceMode { performanceMode = true }
+            UserDefaults.standard.set(true, forKey: performanceHintKey)
+            savePerformanceMode()
+        }
+        if !UserDefaults.standard.bool(forKey: compactUIKey + "_set") {
+            compactUI = true
+            UserDefaults.standard.set(true, forKey: compactUIKey)
+            UserDefaults.standard.set(true, forKey: compactUIKey + "_set")
+        }
     }
 
     // MARK: - Core Actions
@@ -124,6 +159,57 @@ class DataStore: ObservableObject {
     func savePerformanceMode() {
         UserDefaults.standard.set(performanceMode, forKey: performanceModeKey)
         reduceAnimations = performanceMode || ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    func saveWeightUnit() {
+        UserDefaults.standard.set(weightUnit.rawValue, forKey: weightUnitKey)
+    }
+
+    func saveAppearance() {
+        UserDefaults.standard.set(appearance.rawValue, forKey: appearanceKey)
+    }
+
+    func saveCompactUI() {
+        UserDefaults.standard.set(compactUI, forKey: compactUIKey)
+        UserDefaults.standard.set(true, forKey: compactUIKey + "_set")
+    }
+
+    func saveRestSounds() {
+        UserDefaults.standard.set(restSoundsEnabled, forKey: restSoundsKey)
+    }
+
+    func saveWorkoutDraft(_ draft: WorkoutDraft?) {
+        workoutDraft = draft
+        if let draft {
+            save(draft, forKey: workoutDraftKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: workoutDraftKey)
+        }
+    }
+
+    func clearWorkoutDraft() {
+        saveWorkoutDraft(nil)
+    }
+
+    func repeatLastWorkoutTemplate() -> WorkoutSession? {
+        LastWorkoutTemplate.fromLastSession(workoutSessions, dataStore: self)
+    }
+
+    /// Lightweight weekly insight for Home (no ML cost on device).
+    var weeklyInsight: String? {
+        let cal = Calendar.current
+        guard let weekStart = cal.date(from: cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: Date())) else {
+            return nil
+        }
+        let thisWeek = workoutSessions.filter { $0.startDate >= weekStart }
+        guard !thisWeek.isEmpty else { return nil }
+        let count = thisWeek.count
+        let vol = thisWeek.reduce(0.0) { $0 + $1.totalVolume }
+        let unit = weightUnit.symbol
+        let volText = WeightFormat.shortVolume(vol, unit: weightUnit)
+        if count >= 4 { return "Strong week — \(count) sessions, \(volText) \(unit) logged." }
+        if count >= 2 { return "You're on track — \(count) workouts this week." }
+        return "First workout this week — keep the momentum going."
     }
 
     // MARK: - Fast Stat Lookups
@@ -201,9 +287,10 @@ class DataStore: ObservableObject {
         workoutSessions = []; exercises = Exercise.predefined
         workoutPlans = []; folders = []; achievements = Achievement.predefined
         savedRestTimes = [:]; hasCompletedOnboarding = false
+        workoutDraft = nil
         cachedStreak = 0; cachedTotalVolume = 0
         let ud = UserDefaults.standard
-        for key in [sessionsKey, plansKey, foldersKey, achievementsKey, savedRestTimesKey] {
+        for key in [sessionsKey, plansKey, foldersKey, achievementsKey, savedRestTimesKey, workoutDraftKey] {
             ud.removeObject(forKey: key)
         }
         ud.set(false, forKey: hasCompletedOnboardingKey)

@@ -1,80 +1,60 @@
-//
-//  LiftTrackWidgetsLiveActivity.swift
-//  LiftTrackWidgets
-//
-//  Created by Hari Nivasan Chandrasekaran on 02/05/2026.
-//
-
 import ActivityKit
 import WidgetKit
 import SwiftUI
 
-struct LiftTrackWidgetsAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
-        // Dynamic stateful properties about your activity go here!
-        var emoji: String
-    }
-
-    // Fixed non-changing properties about your activity go here!
-    var name: String
-}
-
 struct LiftTrackWidgetsLiveActivity: Widget {
     var body: some WidgetConfiguration {
-        ActivityConfiguration(for: LiftTrackWidgetsAttributes.self) { context in
-            // Lock screen/banner UI goes here
-            VStack {
-                Text("Hello \(context.state.emoji)")
+        ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
+            let s = context.state
+            VStack(alignment: .leading, spacing: 6) {
+                Text(context.attributes.workoutName)
+                    .font(.headline)
+                Text(s.exerciseName)
+                    .font(.subheadline)
+                HStack {
+                    if s.isResting {
+                        Label("\(s.restSecondsLeft)s rest", systemImage: "timer")
+                    } else {
+                        Text("Set \(s.setNumber)/\(max(s.totalSets, 1))")
+                        Text("\(Int(s.lastWeight)) kg × \(s.lastReps)")
+                    }
+                    Spacer()
+                    Text(formatElapsed(s.elapsedSeconds))
+                        .font(.caption.monospacedDigit())
+                }
+                .font(.caption)
             }
-            .activityBackgroundTint(Color.cyan)
-            .activitySystemActionForegroundColor(Color.black)
-
+            .padding()
+            .activityBackgroundTint(Color.orange.opacity(0.15))
         } dynamicIsland: { context in
-            DynamicIsland {
-                // Expanded UI goes here.  Compose the expanded UI through
-                // various regions, like leading/trailing/center/bottom
+            let s = context.state
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text("Leading")
+                    Text(context.attributes.workoutName)
+                        .font(.caption.bold())
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text("Trailing")
+                    Text(formatElapsed(s.elapsedSeconds))
+                        .font(.caption.monospacedDigit())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text("Bottom \(context.state.emoji)")
-                    // more content
+                    Text(s.isResting ? "Rest \(s.restSecondsLeft)s" : "\(s.exerciseName) · \(Int(s.lastWeight))×\(s.lastReps)")
+                        .font(.caption)
                 }
             } compactLeading: {
-                Text("L")
+                Image(systemName: s.isResting ? "timer" : "dumbbell.fill")
             } compactTrailing: {
-                Text("T \(context.state.emoji)")
+                Text(s.isResting ? "\(s.restSecondsLeft)s" : "\(s.setNumber)")
+                    .font(.caption.bold().monospacedDigit())
             } minimal: {
-                Text(context.state.emoji)
+                Image(systemName: "dumbbell.fill")
             }
-            .widgetURL(URL(string: "http://www.apple.com"))
-            .keylineTint(Color.red)
         }
     }
-}
 
-extension LiftTrackWidgetsAttributes {
-    fileprivate static var preview: LiftTrackWidgetsAttributes {
-        LiftTrackWidgetsAttributes(name: "World")
+    private func formatElapsed(_ seconds: Int) -> String {
+        let m = seconds / 60
+        let s = seconds % 60
+        return m > 0 ? "\(m):\(String(format: "%02d", s))" : "\(s)s"
     }
-}
-
-extension LiftTrackWidgetsAttributes.ContentState {
-    fileprivate static var smiley: LiftTrackWidgetsAttributes.ContentState {
-        LiftTrackWidgetsAttributes.ContentState(emoji: "😀")
-     }
-     
-     fileprivate static var starEyes: LiftTrackWidgetsAttributes.ContentState {
-         LiftTrackWidgetsAttributes.ContentState(emoji: "🤩")
-     }
-}
-
-#Preview("Notification", as: .content, using: LiftTrackWidgetsAttributes.preview) {
-   LiftTrackWidgetsLiveActivity()
-} contentStates: {
-    LiftTrackWidgetsAttributes.ContentState.smiley
-    LiftTrackWidgetsAttributes.ContentState.starEyes
 }

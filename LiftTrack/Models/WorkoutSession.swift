@@ -1,6 +1,6 @@
 import Foundation
 
-struct WorkoutSession: Identifiable, Codable {
+struct WorkoutSession: Identifiable, Codable, Equatable {
     var id: UUID
     var name: String
     var entries: [WorkoutEntry]
@@ -74,7 +74,7 @@ struct WorkoutSession: Identifiable, Codable {
     }
 }
 
-enum WorkoutMood: String, Codable, CaseIterable, Identifiable {
+enum WorkoutMood: String, Codable, CaseIterable, Identifiable, Equatable {
     case great = "Great"; case good = "Good"; case okay = "Okay"
     case tired = "Tired"; case bad  = "Bad"
     var id: String { rawValue }

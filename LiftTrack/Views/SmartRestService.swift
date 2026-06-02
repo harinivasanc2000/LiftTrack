@@ -2,6 +2,9 @@ import Foundation
 
 enum SmartRestService {
     static func adjustedRestTimes(base: RestTimes, exerciseName: String, recentSets: [WorkoutSet], dataStore: DataStore) -> RestTimes {
+        guard SubscriptionTier.current.hasMLRecommendations else {
+            return dataStore.savedRestTimes[exerciseName] ?? base
+        }
         var adjusted = dataStore.savedRestTimes[exerciseName] ?? base
         
         // Target the last completed set to judge fatigue

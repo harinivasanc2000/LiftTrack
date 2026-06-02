@@ -6,11 +6,52 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		7C37ED4E2FA650CC0041771A /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C37ED4D2FA650CC0041771A /* WidgetKit.framework */; };
+		7C37ED502FA650CC0041771A /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C37ED4F2FA650CC0041771A /* SwiftUI.framework */; };
+		7C37ED5F2FA650CF0041771A /* LiftTrackWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7C37ED4B2FA650CC0041771A /* LiftTrackWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7C37ED5D2FA650CF0041771A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7CEFB90A2F63546E00B2ADE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7C37ED4A2FA650CC0041771A;
+			remoteInfo = LiftTrackWidgetsExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7C37ED642FA650CF0041771A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7C37ED5F2FA650CF0041771A /* LiftTrackWidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		7C37ED4B2FA650CC0041771A /* LiftTrackWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiftTrackWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7C37ED4D2FA650CC0041771A /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		7C37ED4F2FA650CC0041771A /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		7CEFB9122F63546E00B2ADE0 /* LiftTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LiftTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7C37ED632FA650CF0041771A /* Exceptions for "LiftTrackWidgets" folder in "LiftTrackWidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				LiftTrackWidgets.swift,
+			);
+			target = 7C37ED4A2FA650CC0041771A /* LiftTrackWidgetsExtension */;
+		};
 		7CEFB96B2F6357F900B2ADE0 /* Exceptions for "LiftTrack" folder in "LiftTrack" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -21,6 +62,14 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		7C37ED512FA650CC0041771A /* LiftTrackWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7C37ED632FA650CF0041771A /* Exceptions for "LiftTrackWidgets" folder in "LiftTrackWidgetsExtension" target */,
+			);
+			path = LiftTrackWidgets;
+			sourceTree = "<group>";
+		};
 		7CEFB9142F63546E00B2ADE0 /* LiftTrack */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -32,6 +81,15 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		7C37ED482FA650CC0041771A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7C37ED502FA650CC0041771A /* SwiftUI.framework in Frameworks */,
+				7C37ED4E2FA650CC0041771A /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7CEFB90F2F63546E00B2ADE0 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -42,10 +100,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		7C37ED4C2FA650CC0041771A /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				7C37ED4D2FA650CC0041771A /* WidgetKit.framework */,
+				7C37ED4F2FA650CC0041771A /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		7CEFB9092F63546E00B2ADE0 = {
 			isa = PBXGroup;
 			children = (
 				7CEFB9142F63546E00B2ADE0 /* LiftTrack */,
+				7C37ED512FA650CC0041771A /* LiftTrackWidgets */,
+				7C37ED4C2FA650CC0041771A /* Frameworks */,
 				7CEFB9132F63546E00B2ADE0 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -54,6 +123,7 @@
 			isa = PBXGroup;
 			children = (
 				7CEFB9122F63546E00B2ADE0 /* LiftTrack.app */,
+				7C37ED4B2FA650CC0041771A /* LiftTrackWidgetsExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -61,6 +131,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		7C37ED4A2FA650CC0041771A /* LiftTrackWidgetsExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7C37ED602FA650CF0041771A /* Build configuration list for PBXNativeTarget "LiftTrackWidgetsExtension" */;
+			buildPhases = (
+				7C37ED472FA650CC0041771A /* Sources */,
+				7C37ED482FA650CC0041771A /* Frameworks */,
+				7C37ED492FA650CC0041771A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7C37ED512FA650CC0041771A /* LiftTrackWidgets */,
+			);
+			name = LiftTrackWidgetsExtension;
+			packageProductDependencies = (
+			);
+			productName = LiftTrackWidgetsExtension;
+			productReference = 7C37ED4B2FA650CC0041771A /* LiftTrackWidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		7CEFB9112F63546E00B2ADE0 /* LiftTrack */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7CEFB91D2F63546F00B2ADE0 /* Build configuration list for PBXNativeTarget "LiftTrack" */;
@@ -68,10 +160,12 @@
 				7CEFB90E2F63546E00B2ADE0 /* Sources */,
 				7CEFB90F2F63546E00B2ADE0 /* Frameworks */,
 				7CEFB9102F63546E00B2ADE0 /* Resources */,
+				7C37ED642FA650CF0041771A /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				7C37ED5E2FA650CF0041771A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				7CEFB9142F63546E00B2ADE0 /* LiftTrack */,
@@ -91,8 +185,11 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2630;
-				LastUpgradeCheck = 2630;
+				LastUpgradeCheck = 2650;
 				TargetAttributes = {
+					7C37ED4A2FA650CC0041771A = {
+						CreatedOnToolsVersion = 26.3;
+					};
 					7CEFB9112F63546E00B2ADE0 = {
 						CreatedOnToolsVersion = 26.3;
 					};
@@ -113,11 +210,19 @@
 			projectRoot = "";
 			targets = (
 				7CEFB9112F63546E00B2ADE0 /* LiftTrack */,
+				7C37ED4A2FA650CC0041771A /* LiftTrackWidgetsExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		7C37ED492FA650CC0041771A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7CEFB9102F63546E00B2ADE0 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -128,6 +233,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		7C37ED472FA650CC0041771A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7CEFB90E2F63546E00B2ADE0 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -137,7 +249,75 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		7C37ED5E2FA650CF0041771A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7C37ED4A2FA650CC0041771A /* LiftTrackWidgetsExtension */;
+			targetProxy = 7C37ED5D2FA650CF0041771A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		7C37ED612FA650CF0041771A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = JQ5VVKU7N2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LiftTrackWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LiftTrackWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = Hari.LiftTrack.LiftTrackWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7C37ED622FA650CF0041771A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = JQ5VVKU7N2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LiftTrackWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LiftTrackWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = Hari.LiftTrack.LiftTrackWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		7CEFB91B2F63546F00B2ADE0 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -197,6 +377,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -254,6 +435,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -331,6 +513,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		7C37ED602FA650CF0041771A /* Build configuration list for PBXNativeTarget "LiftTrackWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7C37ED612FA650CF0041771A /* Debug */,
+				7C37ED622FA650CF0041771A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		7CEFB90D2F63546E00B2ADE0 /* Build configuration list for PBXProject "LiftTrack" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

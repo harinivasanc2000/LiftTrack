@@ -11,7 +11,7 @@ import SwiftUI
 @main
 struct LiftTrackWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        LiftTrackWidgets()
+        
         LiftTrackWidgetsControl()
         LiftTrackWidgetsLiveActivity()
     }
